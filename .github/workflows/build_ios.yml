@@ -1,39 +1,36 @@
-name: Build iOS IPA
+name: Deploy Tutor App
 
 on:
   push:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
-
-      - name: Generate iOS files
-        run: flutter create --platforms=ios .
-
-      - name: Get dependencies
-        run: flutter pub get
-
-      - name: Build iOS no-codesign
-        run: flutter build ios --release --no-codesign
-
-      - name: Package IPA
-        run: |
-          mkdir -p Payload
-          cp -r build/ios/iphoneos/Runner.app Payload/
-          zip -r Runner.ipa Payload
-
-      - name: Upload IPA artifact
-        uses: actions/upload-artifact@v4
+      - run: flutter create --platforms=web .
+      - run: flutter pub get
+      - run: flutter build web --release --base-href "/tutor_app/"
+      - uses: actions/upload-pages-artifact@v3
         with:
-          name: TutorApp-iOS
-          path: Runner.ipa
+          path: build/web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
